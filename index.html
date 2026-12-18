@@ -34,16 +34,16 @@ window.addEventListener('message', function (e) {
   T = String(d.text || '');
   F = d.files.map(function (x) { return new File([x.blob], x.name || 'Document.pdf', {type: 'application/pdf'}); });
   $('h').textContent = 'Send to ' + (d.client || 'the client');
-  $('sub').textContent = 'The message is copied. In WhatsApp paste it with the PDF, then Send.';
+  $('sub').textContent = 'The PDF and the message go together.';
   $('files').innerHTML = F.map(function (f) { return '<div class="f"><i>PDF</i><span></span></div>'; }).join('');
   [].forEach.call($('files').querySelectorAll('span'), function (s, i) { s.textContent = F[i].name; });
   if (!(navigator.share && navigator.canShare && navigator.canShare({files: F}))) { say('This browser cannot share files. Open this in Chrome.', 'bad'); return; }
-  $('go').disabled = false; say('Tap the button, choose WhatsApp, then pick the client.');
+  $('go').disabled = false; say('Tap the button, choose WhatsApp, pick the client, then Send. (The message is also copied, in case WhatsApp leaves it out.)');
 });
 $('go').onclick = function () {
   if (!F) return;
   try { navigator.clipboard && navigator.clipboard.writeText(T).catch(function () {}); } catch (e) {}
-  navigator.share({files: F}).then(function () {
+  navigator.share({files: F, text: T}).then(function () {
     say('Sent. You can close this tab.', 'ok'); $('go').disabled = true; $('go').textContent = 'Sent'; tell({kt: 'done'});
     setTimeout(function () { try { window.close(); } catch (e) {} }, 1500);
   }).catch(function (e) {
