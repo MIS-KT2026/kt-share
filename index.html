@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Send PDF</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f2f5f9;color:#1c2b3a}
+.w{max-width:520px;margin:0 auto;padding:22px 18px}
+h1{font-size:19px;margin:0 0 4px}.s{font-size:13.5px;color:#5a6b7d;margin-bottom:14px}
+.f{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #d6dee8;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+.f i{width:28px;height:34px;border-radius:4px;background:#c0392b;color:#fff;font:700 9px/34px Arial;text-align:center;font-style:normal;flex:none}
+button{display:block;width:100%;margin-top:14px;padding:15px;border:0;border-radius:12px;background:#1f3a5f;color:#fff;font:700 17px Arial;cursor:pointer}
+button:disabled{opacity:.45}
+#m{margin-top:12px;font-size:14px;line-height:1.5;color:#3c4a59}
+.ok{color:#1d7a3e!important;font-weight:700}.bad{color:#b42318!important}
+</style></head><body><div class="w">
+<h1 id="h">Getting the PDF...</h1><div class="s" id="sub">Keep this tab open.</div>
+<div id="files"></div>
+<button id="go" disabled>Send PDF on WhatsApp</button>
+<div id="m"></div>
+</div>
+<script>
+// Gets the PDF from the CRM tab (postMessage), then shares it with the phone's share menu.
+// This page is its own website, so the share menu is allowed here (it is blocked inside Google's app frame).
+var FROM = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/;
+var F = null, T = '', SRC = null, ORG = '', got = false;
+var $ = function (i) { return document.getElementById(i); };
+function say(t, c) { var m = $('m'); m.textContent = t; m.className = c || ''; }
+function tell(x) { try { SRC && SRC.postMessage(x, ORG); } catch (e) {} }
+window.addEventListener('message', function (e) {
+  if (!FROM.test(e.origin)) return;
+  var d = e.data || {}; if (d.kt !== 'share' || !d.files || !d.files.length) return;
+  SRC = e.source; ORG = e.origin; tell({kt: 'ack'});
+  if (got) return; got = true;
+  T = String(d.text || '');
+  F = d.files.map(function (x) { return new File([x.blob], x.name || 'Document.pdf', {type: 'application/pdf'}); });
+  $('h').textContent = 'Send to ' + (d.client || 'the client');
+  $('sub').textContent = 'The message is copied. In WhatsApp paste it with the PDF, then Send.';
+  $('files').innerHTML = F.map(function (f) { return '<div class="f"><i>PDF</i><span></span></div>'; }).join('');
+  [].forEach.call($('files').querySelectorAll('span'), function (s, i) { s.textContent = F[i].name; });
+  if (!(navigator.share && navigator.canShare && navigator.canShare({files: F}))) { say('This browser cannot share files. Open this in Chrome.', 'bad'); return; }
+  $('go').disabled = false; say('Tap the button, choose WhatsApp, then pick the client.');
+});
+$('go').onclick = function () {
+  if (!F) return;
+  try { navigator.clipboard && navigator.clipboard.writeText(T).catch(function () {}); } catch (e) {}
+  navigator.share({files: F}).then(function () {
+    say('Sent. You can close this tab.', 'ok'); $('go').disabled = true; $('go').textContent = 'Sent'; tell({kt: 'done'});
+    setTimeout(function () { try { window.close(); } catch (e) {} }, 1500);
+  }).catch(function (e) {
+    if (e && e.name === 'AbortError') return say('Cancelled. Tap the button again.');
+    say('Sharing did not open (' + ((e && e.name) || 'error') + ').', 'bad');
+  });
+};
+try { window.opener && window.opener.postMessage({kt: 'ready'}, '*'); } catch (e) {}
+setTimeout(function () { if (!got) { $('h').textContent = 'No PDF received'; $('sub').textContent = ''; say('Open this from the CRM: tap WhatsApp on the message box.', 'bad'); } }, 12000);
+</script>
+</body></html>
